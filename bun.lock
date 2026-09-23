@@ -2,7 +2,7 @@
   "lockfileVersion": 1,
   "workspaces": {
     "": {
-      "name": "adspilot-engine",
+      "name": "optimyzr-engine",
       "dependencies": {
         "@google/generative-ai": "^0.21.0",
         "@prisma/client": "5.10.2",

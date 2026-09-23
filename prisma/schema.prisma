@@ -7,9 +7,6 @@ generator client {
 datasource db {
     provider = "postgresql"
     url      = env("DATABASE_URL")
-    // Aiven PostgreSQL uses self-signed certs — this disables hostname verification
-    // which matches the `ssl: { rejectUnauthorized: false }` in the pg Pool config
-    // directUrl is used for migrations (bypasses connection pooling)
 }
 
 model User {

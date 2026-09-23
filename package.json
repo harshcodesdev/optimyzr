@@ -1,16 +1,19 @@
 {
-  "name": "adspilot-engine",
+  "name": "optimyzr-engine",
   "version": "1.0.0",
-  "description": "AdsPilot backend engine — Google Ads sync, rule engine, intelligence",
+  "description": "Self-hosted Google Ads analytics, budget pacing, and rule evaluation for Optimyzr.",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "dev:bun": "bun --bun src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "migrate": "tsx src/db/migrate.ts",
+    "migrate": "prisma migrate deploy",
     "seed": "tsx src/workers/seed-metrics.ts",
-    "lint": "eslint src --ext .ts"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "generate": "prisma generate",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
@@ -38,5 +41,21 @@
     "prisma": "5.10.2",
     "tsx": "^4.7.1",
     "typescript": "^5.4.3"
-  }
+  },
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harshcodesdev/optimyzr.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "google-ads",
+    "ppc",
+    "analytics",
+    "budget-pacing",
+    "self-hosted"
+  ]
 }

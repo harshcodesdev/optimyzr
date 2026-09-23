@@ -4,22 +4,8 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
-import dotenv from 'dotenv';
-import dns from 'dns';
-
-// --- SYSTEM-LEVEL NETWORK FIXES ---
-// 1. Fix for Node 17+ / Linux IPv6 resolution issues (causes gRPC UNIMPLEMENTED and Prisma connection timeouts)
-// Forces Node to prefer IPv4 over broken IPv6 routes
-dns.setDefaultResultOrder('ipv4first');
-
-// 2. Fix for Aiven PostgreSQL self-signed certificate chain (`SELF_SIGNED_CERT_IN_CHAIN`)
-// Disables strict TLS validation globally for the Node process to allow pg-pool and Prisma to connect
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
-dotenv.config();
-
-
-
+import 'dotenv/config';
+import { validateEnvironment } from './config';
 import { engineAuth } from './middleware/auth';
 import accountsRouter from './routes/accounts';
 import campaignsRouter from './routes/campaigns';
@@ -34,26 +20,15 @@ import searchTermsRouter from './routes/search-terms';
 import { startScheduler } from './workers/scheduler';
 
 const app = express();
-const PORT = process.env.PORT || 4000;
+const PORT = Number(process.env.PORT || 4000);
 
 // Security & utility middleware
 app.use(helmet());
 app.use(compression());
 app.use(morgan('dev'));
 
-// CORS — dynamically allow origins for local network testing
-app.use(cors({
-    origin: function (origin, callback) {
-        // Allow all local origins in dev (localhost, 127.0.0.1, 10.x.x.x, 192.168.x.x)
-        if (!origin || origin.includes('localhost') || origin.includes('127.0.0.1') || origin.match(/^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/)) {
-            callback(null, true);
-        } else {
-            // Production fallback
-            callback(null, process.env.WEB_URL || 'http://localhost:3000');
-        }
-    },
-    credentials: true,
-}));
+// Only the configured browser origin may read credentialed responses.
+app.use(cors({ origin: process.env.WEB_URL || 'http://localhost:3000', credentials: true }));
 
 // Rate limiting
 app.use(rateLimit({
@@ -95,13 +70,26 @@ app.use((_req, res) => {
 // Error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error('Unhandled error:', err);
-    res.status(500).json({ error: err.message || 'Internal server error' });
+    res.status(500).json({ error: 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-    console.log(`🚀 AdsPilot Engine running on http://localhost:${PORT}`);
-    // Start cron scheduler
-    startScheduler();
-});
+if (require.main === module) {
+    validateEnvironment(process.env);
+    const server = app.listen(PORT, process.env.HOST || '127.0.0.1', () => {
+        console.log(`Optimyzr engine listening on port ${PORT}`);
+        if (process.env.ENABLE_SCHEDULER === 'true') startScheduler();
+    });
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+        process.on(signal, () => {
+            const deadline = setTimeout(() => process.exit(1), 10000);
+            deadline.unref();
+            server.close(async () => {
+                const { prisma } = await import('./db');
+                await prisma.$disconnect();
+                process.exit(0);
+            });
+        });
+    }
+}
 
 export default app;
