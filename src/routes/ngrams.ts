@@ -83,103 +83,11 @@ router.post('/analyze', async (req: Request, res: Response) => {
     }
 });
 
-// POST /api/ngrams/add-negatives
-router.post('/add-negatives', async (req: Request, res: Response) => {
-    try {
-        const { accountId, terms, campaignIds, matchType = 'PHRASE', campaignLevel = true } = req.body;
-
-        // Get customer
-        const { getCustomerForAccount } = await import('../utils/google-ads-rest');
-        const customer = await getCustomerForAccount(accountId);
-
-        // Get campaign google IDs
-        const campaigns = await prisma.campaign.findMany({
-            where: { id: { in: campaignIds } },
-            select: { id: true, googleId: true },
-        });
-
-        const mutations = [];
-        for (const campaign of campaigns) {
-            for (const term of terms) {
-                mutations.push({
-                    create: {
-                        resource_name: `customers/${process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID}/campaignCriteria/temp`,
-                        campaign: `customers/${process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID}/campaigns/${campaign.googleId}`,
-                        negative: true,
-                        keyword: {
-                            text: term,
-                            match_type: matchType === 'PHRASE' ? 3 : 2, // PHRASE=3, EXACT=2
-                        },
-                    },
-                });
-            }
-        }
-
-        try {
-            await (customer as any).campaignCriteria.mutate(mutations);
-        } catch (e: any) {
-            console.warn('Google Ads negative keyword mutation:', e.message);
-        }
-
-        res.json({ success: true, termsAdded: terms.length, campaignsAffected: campaigns.length });
-    } catch (err: any) {
-        res.status(500).json({ error: err.message });
-    }
+router.post('/add-negatives', (_req, res) => {
+    res.status(501).json({ error: 'Google Ads negative keyword creation is not implemented' });
 });
-
-// POST /api/ngrams/create-keyword
-router.post('/create-keyword', async (req: Request, res: Response) => {
-    try {
-        const { accountId, adGroupId, text, matchType, bidMicros } = req.body;
-
-        const adGroup = await prisma.adGroup.findUnique({
-            where: { id: adGroupId },
-            include: { campaign: true },
-        });
-
-        if (!adGroup) return res.status(404).json({ error: 'Ad group not found' });
-
-        const { getCustomerForAccount } = await import('../utils/google-ads-rest');
-        const customer = await getCustomerForAccount(accountId);
-
-        try {
-            await (customer as any).adGroupCriteria.mutate([{
-                create: {
-                    ad_group: `customers/${process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID}/adGroups/${adGroup.googleId}`,
-                    keyword: {
-                        text,
-                        match_type: matchType === 'EXACT' ? 2 : matchType === 'PHRASE' ? 3 : 4, // EXACT/PHRASE/BROAD
-                    },
-                    cpc_bid_micros: bidMicros,
-                    status: 2, // ENABLED
-                },
-            }]);
-        } catch (e: any) {
-            console.warn('Google Ads keyword creation:', e.message);
-        }
-
-        // Also insert into local DB
-        const googleId = 'temp_' + Date.now();
-        try {
-            await prisma.keyword.create({
-                data: {
-                    googleId,
-                    text,
-                    matchType,
-                    status: 'ENABLED',
-                    cpcBidMicros: bidMicros ? BigInt(bidMicros) : null,
-                    adGroupId,
-                },
-            });
-        } catch (e: any) {
-            // Ignore unique constraint violations (ON CONFLICT DO NOTHING equivalent)
-            if (e.code !== 'P2002') throw e;
-        }
-
-        res.json({ success: true, text, matchType });
-    } catch (err: any) {
-        res.status(500).json({ error: err.message });
-    }
+router.post('/create-keyword', (_req, res) => {
+    res.status(501).json({ error: 'Google Ads keyword creation is not implemented' });
 });
 
 export default router;

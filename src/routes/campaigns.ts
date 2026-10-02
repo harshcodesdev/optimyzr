@@ -140,59 +140,12 @@ router.get('/:id', async (req: Request, res: Response) => {
     }
 });
 
-// PATCH /api/campaigns/:id/status
-router.patch('/:id/status', async (req: Request, res: Response) => {
-    try {
-        const { status, accountId } = req.body;
-        if (!['ENABLED', 'PAUSED'].includes(status)) {
-            return res.status(400).json({ error: 'Invalid status' });
-        }
-
-        const campaign = await prisma.campaign.update({
-            where: { id: req.params.id },
-            data: { status },
-        });
-
-        // Mutate in Google Ads via REST (once developer token is approved)
-        try {
-            const { getCustomerForAccount } = await import('../utils/google-ads-rest');
-            const customer = await getCustomerForAccount(accountId);
-            console.log(`[Ads] Would mutate campaign ${campaign.googleId} status → ${status}`);
-            // REST mutation: POST /customers/{cid}/campaigns:mutate
-        } catch (e: any) {
-            console.warn('[Ads] Campaign status mutation skipped:', e.message);
-        }
-
-        res.json({ success: true, status });
-    } catch (err: any) {
-        if (err.code === 'P2025') return res.status(404).json({ error: 'Campaign not found' });
-        res.status(500).json({ error: err.message });
-    }
+// Remote writes are not implemented by the REST client.
+router.patch('/:id/status', (_req, res) => {
+    res.status(501).json({ error: 'Google Ads campaign status updates are not implemented' });
 });
-
-// PATCH /api/campaigns/:id/budget
-router.patch('/:id/budget', async (req: Request, res: Response) => {
-    try {
-        const { dailyBudgetMicros, accountId } = req.body;
-
-        const campaign = await prisma.campaign.update({
-            where: { id: req.params.id },
-            data: { dailyBudgetMicros: BigInt(dailyBudgetMicros) },
-        });
-
-        try {
-            const { getCustomerForAccount } = await import('../utils/google-ads-rest');
-            const customer = await getCustomerForAccount(accountId);
-            console.log('[Ads] Would mutate budget for campaign:', campaign.googleId);
-        } catch (e: any) {
-            console.warn('[Ads] Budget mutation skipped:', e.message);
-        }
-
-        res.json({ success: true, dailyBudgetMicros });
-    } catch (err: any) {
-        if (err.code === 'P2025') return res.status(404).json({ error: 'Campaign not found' });
-        res.status(500).json({ error: err.message });
-    }
+router.patch('/:id/budget', (_req, res) => {
+    res.status(501).json({ error: 'Google Ads budget updates are not implemented' });
 });
 
 // GET /api/campaigns/:id/keywords

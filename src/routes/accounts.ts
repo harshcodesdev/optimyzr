@@ -195,8 +195,8 @@ router.post('/force-register', async (req: Request, res: Response) => {
 
 // ─── GET /api/accounts/discover ──────────────────────────────────────────────
 // Always returns 200 — on failure returns {accounts:[], reason} so modal shows manual form.
-router.get('/discover', async (req: Request, res: Response) => {
-    const refreshToken = req.query.refreshToken as string;
+router.post('/discover', async (req: Request, res: Response) => {
+    const refreshToken = req.body.refreshToken as string;
     if (!refreshToken) return res.status(400).json({ error: 'refreshToken required' });
 
     const loginCid = (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID ?? '').replace(/-/g, '');

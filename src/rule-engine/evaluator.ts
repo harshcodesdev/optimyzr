@@ -326,13 +326,16 @@ async function executeActionForEntity(
 
 export async function evaluateRule(ruleId: string, accountId: string, dryRun: boolean) {
     const rule = await prisma.rule.findUnique({ where: { id: ruleId } });
-    if (!rule) throw new Error('Rule not found');
+    if (!rule || rule.accountId !== accountId) throw new Error('Rule not found for account');
 
     const conditions: ConditionGroup = rule.conditions as any;
     const actions: Action[] = rule.actions as any;
     const scope = rule.scope as any;
 
     if (!conditions || !actions) throw new Error('Invalid rule structure');
+    if (!dryRun && actions.some(action => action.type !== 'SEND_ALERT')) {
+        throw new Error('Only SEND_ALERT is supported for live rules; use dry-run for Google Ads actions');
+    }
 
     // Determine scope entities
     let entities: Array<{ type: 'KEYWORD' | 'CAMPAIGN'; id: string; googleId: string; name: string; adGroupId?: string; adGroupGoogleId?: string }> = [];
