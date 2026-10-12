@@ -1,13 +1,13 @@
 /**
  * Google Ads REST API client
  * Replaces the gRPC-based google-ads-api package.
- * Uses the official Google Ads REST API v18 — no gRPC, no extra dependencies.
+ * Uses the Google Ads REST API — no gRPC, no extra dependencies.
  * https://developers.google.com/google-ads/api/rest/reference/rest
  */
 
 import { decrypt } from './crypto';
 
-const BASE_URL = 'https://googleads.googleapis.com/v23';
+const BASE_URL = `https://googleads.googleapis.com/${process.env.GOOGLE_ADS_API_VERSION || 'v23'}`;
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
 // ─── OAuth: exchange refresh token for access token ──────────────────────────
@@ -128,16 +128,20 @@ export async function runGAQL<T = Record<string, unknown>>(
     const cid = customerId.replace(/-/g, '');
     const loginCid = (loginCustomerId ?? process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID ?? '').replace(/-/g, '');
 
-    const data = await adsRequest<{ results?: T[]; nextPageToken?: string }>(
-        `/customers/${cid}/googleAds:search`,
-        accessToken,
-        {
-            method: 'POST',
-            body: { query: gaqlQuery },
-            loginCustomerId: loginCid || undefined,
-        }
-    );
-    return data.results ?? [];
+    const rows: T[] = [];
+    let pageToken: string | undefined;
+    do {
+        const data = await adsRequest<{ results?: T[]; nextPageToken?: string }>(
+            `/customers/${cid}/googleAds:search`, accessToken, {
+                method: 'POST',
+                body: { query: gaqlQuery, ...(pageToken ? { pageToken } : {}) },
+                loginCustomerId: loginCid || undefined,
+            }
+        );
+        rows.push(...(data.results ?? []));
+        pageToken = data.nextPageToken;
+    } while (pageToken);
+    return rows;
 }
 
 // ─── Convenience: get a customer object bound to a DB account ─────────────────
@@ -151,7 +155,7 @@ export interface AdsCustomer {
 }
 
 export async function getCustomerForAccount(accountId: string): Promise<AdsCustomer> {
-    const { prisma } = await import('../../src/db');
+    const { prisma } = await import('../db');
     const account = await prisma.googleAdsAccount.findUnique({
         where: { id: accountId }
     });

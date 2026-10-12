@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-const flash = genAI.getGenerativeModel({ model: 'gemini-pro' });
+const flash = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-pro' });
 
 interface AnomalyContext {
     campaignName: string;
@@ -22,6 +22,7 @@ export async function explainAnomaly(anomaly: AnomalyContext): Promise<{
     action: string;
     monitor: string;
 } | null> {
+    if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) return null;
     try {
         const prompt = `You are a senior PPC analyst. Analyze this Google Ads anomaly:
 
@@ -53,6 +54,7 @@ export async function explainOpportunity(context: {
     accountAvgCpa: number;
     bidMicros: number;
 }): Promise<string | null> {
+    if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) return null;
     try {
         const prompt = `You are a senior PPC analyst. Write a 2-sentence recommendation:
 Keyword: "${context.keywordText}" in campaign "${context.campaignName}"
@@ -76,6 +78,7 @@ export async function explainWasteAlert(context: {
     cpa: number;
     accountAvgCpa: number;
 }): Promise<string | null> {
+    if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) return null;
     try {
         const prompt = `You are a PPC analyst. Write a 2-sentence explanation for why this search term n-gram should be added as a negative keyword:
 N-gram: "${context.ngram}"
@@ -97,6 +100,7 @@ export async function explainDecomposition(
     periodA: { start: string; end: string },
     periodB: { start: string; end: string }
 ): Promise<string | null> {
+    if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) return null;
     try {
         const prompt = `You are a PPC analyst. Explain this metric decomposition in 2-3 sentences:
 Metric: ${metric}
@@ -123,6 +127,7 @@ export async function generateWeeklySummary(context: {
     conversionsDelta: number;
     topCampaigns: Array<{ name: string; spend: number; conversions: number }>;
 }): Promise<string | null> {
+    if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) return null;
     try {
         const prompt = `You are a senior PPC analyst. Write a 3-paragraph weekly performance summary for this Google Ads account:
 

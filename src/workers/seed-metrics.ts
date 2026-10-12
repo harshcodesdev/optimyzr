@@ -1,6 +1,6 @@
 /**
  * Seed Script — generates 90 days of realistic PPC metric data
- * for test Google Ads accounts so the demo looks indistinguishable from real data
+ * for a dedicated synthetic demo account; never use this data as measured results
  *
  * Usage: npx tsx src/workers/seed-metrics.ts
  */
@@ -313,34 +313,31 @@ async function seedForAccount(accountId: string): Promise<void> {
 
 async function main() {
     try {
-        const accounts = await prisma.googleAdsAccount.findMany({ select: { id: true, name: true } });
-
-        if (accounts.length === 0) {
-            console.log('⚠  No accounts found. Creating a demo account...');
-            const demoUser = await prisma.user.upsert({
-                where: { email: 'demo@adspilot.com' },
-                create: { email: 'demo@adspilot.com', name: 'Demo User' },
-                update: {},
-            });
-            const demoAccount = await prisma.googleAdsAccount.create({
-                data: {
-                    googleCustomerId: '0000000000',
-                    name: 'Demo E-Commerce Account',
-                    currency: 'USD',
-                    timezone: 'America/New_York',
-                    refreshToken: 'demo_refresh_token',
-                    userId: demoUser.id,
-                },
-            });
-            await seedForAccount(demoAccount.id);
-        } else {
-            for (const account of accounts) {
-                console.log(`\nSeeding: ${account.name} (${account.id})`);
-                await seedForAccount(account.id);
-            }
+        if (process.env.ENABLE_SCHEDULER === 'true') {
+            throw new Error('Disable the scheduler before generating synthetic demo data');
         }
+        const demoUser = await prisma.user.upsert({
+            where: { email: 'demo@optimyzr.example' },
+            create: { id: 'optimyzr-demo-user', email: 'demo@optimyzr.example', name: 'Demo User' },
+            update: {},
+        });
+        const demoAccount = await prisma.googleAdsAccount.upsert({
+            where: { googleCustomerId: '0000000000' },
+            create: {
+                googleCustomerId: '0000000000',
+                name: 'Synthetic Demo Account', currency: 'USD', timezone: 'UTC',
+                refreshToken: 'synthetic-demo-no-token', userId: demoUser.id,
+            },
+            update: {},
+        });
+        if (demoAccount.userId !== demoUser.id || demoAccount.refreshToken !== 'synthetic-demo-no-token') {
+            throw new Error('Refusing to seed an account that is not the synthetic demo');
+        }
+        await seedForAccount(demoAccount.id);
+        console.log(`Synthetic demo ready. userId=${demoUser.id} accountId=${demoAccount.id}`);
     } catch (err) {
         console.error('Seed error:', err);
+        process.exitCode = 1;
     } finally {
         await prisma.$disconnect();
     }

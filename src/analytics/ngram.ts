@@ -84,7 +84,7 @@ export function classifyNGrams(
         let signal: NGram['signal'] = 'INFORMATIONAL';
 
         // 🔴 WASTE: CPA > 3× account avg, conversions < 1, cost > $20
-        if (cpa > accountAvgCpa * 3 && acc.conversions < 1 && costDollars > 20) {
+        if ((acc.conversions === 0 || cpa > accountAvgCpa * 3) && acc.conversions < 1 && costDollars > 20) {
             signal = 'WASTE';
         }
         // 🟢 HERO: CVR > 2× account avg, clicks > 50, above-average performance
