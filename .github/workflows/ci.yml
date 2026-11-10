@@ -1,0 +1,54 @@
+name: Verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: optimyzr
+          POSTGRES_PASSWORD: optimyzr
+          POSTGRES_DB: optimyzr_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U optimyzr -d optimyzr_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://optimyzr:optimyzr@localhost:5432/optimyzr_test?schema=public
+      ENGINE_SECRET: ci-only-secret-with-at-least-32-characters
+      ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      ENABLE_SCHEDULER: "false"
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run test
+      - run: bun run build
+      - run: bun run migrate
+      - run: bun run seed
+      - name: Smoke-test synthetic report
+        run: |
+          bun run start > /tmp/optimyzr.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://localhost:4000/health; then break; fi
+            sleep 1
+          done
+          node scripts/smoke.cjs
